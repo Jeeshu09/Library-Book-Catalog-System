@@ -10,6 +10,10 @@ concurrency-aware borrowing operations.
 The hosted server may take a moment to start.
 The deployed version may differ from the development branch.
 
+## Application Preview
+
+![Book catalog with borrowing and waitlist options](docs/screenshots/catalog.webp)
+
 ## Features
 
 ### Reader
