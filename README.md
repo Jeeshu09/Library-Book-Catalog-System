@@ -1,5 +1,6 @@
 # Library Book Catalog System
-
+**Live demo:** https://library-book-catalog-system.vercel.app
+(The first load may take about a minute while the free server wakes up.)
 A MERN web app for browsing, borrowing and returning library books.
 
 ## Features
