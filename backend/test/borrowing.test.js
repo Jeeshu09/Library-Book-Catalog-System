@@ -83,3 +83,78 @@ test("a returned copy goes to the waitlist in order", async () => {
   assert.strictEqual((await Book.findById(book._id)).availableCopies, 0);
   assert.strictEqual((await call("GET", "/borrow/waitlist", c.token)).body.waitlist[0].position, 1);
 });
+
+test("only admins can edit or delete books", async () => {
+  const book = await newBook(3);
+  const { token } = await newUser("regularuser");
+  const path = `/books/${book._id}`;
+
+  assert.strictEqual(
+    (await call("PATCH", path, token, { title: "Changed" })).status,
+    403
+  );
+
+  assert.strictEqual(
+    (await call("DELETE", path, token)).status,
+    403
+  );
+});
+
+test("admin can edit and delete an unused book", async () => {
+  const admin = await newUser("editoradmin");
+  await User.updateOne(
+    { _id: admin.user._id },
+    { $set: { role: "admin" } }
+  );
+
+  const book = await newBook(3);
+  const path = `/books/${book._id}`;
+
+  const result = await call("PATCH", path, admin.token, {
+    title: "Updated Book"
+  });
+
+  assert.strictEqual(result.status, 200);
+  assert.strictEqual(result.body.book.title, "Updated Book");
+  assert.strictEqual(result.body.book.availableCopies, 3);
+
+  assert.strictEqual(
+    (await call("PATCH", path, admin.token, { totalCopies: 0 })).status,
+    400
+  );
+
+  assert.strictEqual(
+    (await call("DELETE", path, admin.token)).status,
+    200
+  );
+
+  assert.strictEqual(await Book.findById(book._id), null);
+});
+
+test("books with borrowing history cannot be deleted", async () => {
+  const admin = await newUser("deleteadmin");
+  await User.updateOne(
+    { _id: admin.user._id },
+    { $set: { role: "admin" } }
+  );
+
+  const borrower = await newUser("historyuser");
+  const book = await newBook(1);
+
+  assert.strictEqual(
+    (await call("POST", `/books/${book._id}/borrow`, borrower.token)).status,
+    201
+  );
+
+  assert.strictEqual(
+    (await call("DELETE", `/books/${book._id}`, admin.token)).status,
+    409
+  );
+
+  await call("POST", `/borrow/return/${book._id}`, borrower.token);
+
+  assert.strictEqual(
+    (await call("DELETE", `/books/${book._id}`, admin.token)).status,
+    409
+  );
+});
