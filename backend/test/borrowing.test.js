@@ -12,16 +12,24 @@ const Waitlist = require("../src/models/Waitlist");
 let server, base;
 
 before(async () => {
-  await mongoose.connect(process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017/library_test");
-  await mongoose.connection.dropDatabase();
+  const uri = process.env.TEST_MONGO_URI || "mongodb://127.0.0.1:27017/library_test";
+  const dbName = `library_test_${process.pid}_${Date.now()}`;
+  await mongoose.connect(uri, { dbName });
   await Promise.all([User, Book, BorrowRecord, Waitlist].map((m) => m.syncIndexes()));
   server = app.listen(0);
   base = `http://127.0.0.1:${server.address().port}/api`;
 });
 
 after(async () => {
-  server.close();
-  await mongoose.disconnect();
+  server?.close();
+  try {
+    if (mongoose.connection.readyState === 1 &&
+        mongoose.connection.name.startsWith("library_test_")) {
+      await mongoose.connection.dropDatabase();
+    }
+  } finally {
+    await mongoose.disconnect();
+  }
 });
 
 const call = async (method, path, token, body) => {
@@ -157,4 +165,69 @@ test("books with borrowing history cannot be deleted", async () => {
     (await call("DELETE", `/books/${book._id}`, admin.token)).status,
     409
   );
+});
+
+test("registration rejects invalid input", async () => {
+  const valid = {
+    name: "Test Reader",
+    email: "validation@test.com",
+    password: "secret123"
+  };
+
+  const invalid = [
+    {},
+    { ...valid, name: " " },
+    { ...valid, email: "invalid-email" },
+    { ...valid, email: 123 },
+    { ...valid, password: 123 },
+    { ...valid, password: "abc" },
+    { ...valid, password: "a".repeat(73) }
+  ];
+
+  for (const body of invalid) {
+    const result = await call(
+      "POST", "/auth/register", null, body
+    );
+    assert.strictEqual(result.status, 400);
+  }
+});
+
+test("duplicate registrations create only one account", async () => {
+  const body = {
+    name: "Duplicate Reader",
+    email: "duplicate@test.com",
+    password: "secret123"
+  };
+
+  const results = await Promise.all([
+    call("POST", "/auth/register", null, body),
+    call("POST", "/auth/register", null, body)
+  ]);
+
+  assert.deepStrictEqual(
+    results.map(r => r.status).sort(),
+    [201, 409]
+  );
+
+  assert.strictEqual(
+    await User.countDocuments({ email: body.email }),
+    1
+  );
+});
+
+test("login rejects invalid credentials", async () => {
+  const invalid = [
+    {},
+    { email: 123, password: "secret123" },
+    { email: "missing@test.com", password: "wrong123" },
+    { email: "mallory@test.com", password: "wrong123" }
+  ];
+
+  for (const body of invalid) {
+    const result = await call(
+      "POST", "/auth/login", null, body
+    );
+    assert.strictEqual(result.status, 400);
+    assert.strictEqual(result.body.token, undefined);
+  }
 });

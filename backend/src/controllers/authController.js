@@ -10,7 +10,27 @@ const generateToken = (userId) => {
 
 const register = async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body || {};
+
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      name.trim().length < 2 ||
+      name.trim().length > 100 ||
+      email.length > 254 ||
+      !/^\S+@\S+\.\S+$/.test(email.trim())
+    ) {
+      return res.status(400).json({
+        message: "Please provide a valid name, email and password"
+      });
+    }
+
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({
+        message: "Password must not exceed 72 bytes"
+      });
+    }
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: "name, email, and password are required" });
@@ -48,13 +68,30 @@ const register = async (req, res) => {
       token
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "Email already registered" });
+    }
+
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ message: "Invalid registration data" });
+    }
+
     return res.status(500).json({ message: "Server error during registration" });
   }
 };
 
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
+
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      !email.trim() ||
+      !password
+    ) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
 
     
 
