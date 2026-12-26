@@ -1,78 +1,204 @@
 # Library Book Catalog System
-**Live demo:** https://library-book-catalog-system.vercel.app
-(The first load may take about a minute while the free server wakes up.)
 
+A full-stack MERN application for discovering, borrowing,
+returning and reserving library books. The system includes
+role-based administration, inventory management and
+concurrency-aware borrowing operations.
 
-A MERN web app for browsing, borrowing and returning library books.
+**Live Demo:** https://library-book-catalog-system.vercel.app
+
+The hosted server may take a moment to start.
+The deployed version may differ from the development branch.
 
 ## Features
-- Register and log in (JWT, passwords hashed with bcrypt)
-- Browse, search and filter books
-- Borrow and return books, with available copies tracked
-- Blocks borrowing a book you already have
-- Waitlist: a returned copy is lent to the person who has waited longest
-- My borrowed books and waitlist dashboard
-- Admin panel: add books, view statistics and users
 
-## Tech Stack
-- Frontend: React (Vite), React Router, Tailwind CSS, Axios
-- Backend: Node.js, Express
-- Database: MongoDB (Mongoose)
+### Reader
+- Registration and JWT-based authentication
+- Search books by title, author and category
+- Filter available books
+- Borrow and return books
+- Track active loans, due dates and overdue books
+- Join and leave book waitlists
+- Automatic FIFO waitlist allocation
+- View borrowing history
+- Responsive desktop and mobile interface
+
+### Administrator
+- View library statistics
+- Add and edit book information
+- Delete unused books safely
+- Protect books with borrowing history or waitlists
+- Monitor available and total inventory
+- View registered users
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, Tailwind CSS |
+| Routing | React Router |
+| HTTP Client | Axios |
+| Backend | Node.js, Express.js |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, bcrypt |
+| Testing | Node.js Test Runner |
+| Automation | GitHub Actions |
+| Version Control | Git and GitHub |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[React Frontend] --> B[Express REST API]
+    B --> C[Authentication Middleware]
+    C --> D[Controllers and Business Logic]
+    D --> E[Mongoose Models]
+    E --> F[(MongoDB)]
+```
+
+## Engineering Highlights
+
+- Prevents duplicate active loans using a unique index.
+- Prevents borrowing more copies than are available.
+- Serializes operations on the same book within one server.
+- Allocates returned copies in FIFO waitlist order.
+- Enforces administrator permissions at the API level.
+- Validates registration and login input.
+- Handles duplicate account registration.
+- Protects historical borrowing records from deletion.
+- Uses isolated databases for automated regression tests.
 
 ## Run Locally
-You need Node.js 20.19 or newer and a MongoDB database (local or MongoDB Atlas).
 
-Backend:
+### Prerequisites
+
+- Node.js 24
+- npm
+- A running MongoDB instance
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Jeeshu09/Library-Book-Catalog-System.git
+cd Library-Book-Catalog-System
+```
+
+### Backend
+
 ```bash
 cd backend
-cp .env.example .env    # then put your own values in .env
-npm install
+npm ci
+cp .env.example .env
+```
+
+Configure your local `.env` file:
+
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/library
+JWT_SECRET=replace_with_your_own_random_secret
+PORT=5001
+```
+
+Generate your own random JWT secret and use it in `.env`.
+Never commit real credentials.
+
+```bash
 npm run dev
 ```
 
-Frontend, in a second terminal:
+### Frontend
+
+In another terminal:
+
 ```bash
 cd frontend
+npm ci
 cp .env.example .env
-npm install
 npm run dev
 ```
+
+Set `VITE_API_URL=http://localhost:5001/api` in
+the frontend `.env` file.
 
 Open http://localhost:5173.
 
-## Sample books
+### Sample Data
+
+From the backend directory:
+
 ```bash
-cd backend
 npm run seed
 ```
 
-## Tests
-The tests need a running MongoDB and use a separate `library_test` database, which they erase.
+To create a local admin, register a normal account and
+have a trusted database administrator update its role
+to `admin`. Sign in again afterward.
+
+## Automated Testing
+
+The backend contains 10 regression tests covering:
+
+- Unauthorized administrator access
+- Concurrent borrowing by 20 users
+- Duplicate borrow and return requests
+- FIFO waitlist allocation
+- Admin-only book editing and deletion
+- Validated editing and safe deletion
+- Protection of borrowing history
+- Invalid registration input
+- Concurrent duplicate registrations
+- Invalid login credentials
+
+Run the tests using a local test MongoDB instance:
+
 ```bash
 cd backend
-npm test
+TEST_MONGO_URI=mongodb://127.0.0.1:27017/library_test npm test
 ```
 
-## Handling simultaneous requests
-- A unique index allows only one active loan per user and book.
-- A copy is taken only if `availableCopies` is above zero.
-- Changes to the same book run one at a time. This assumes a single server; several servers would need database transactions.
+Tests create and clean up a temporary database.
+Never use production database credentials for tests.
 
-## Making an admin
-Register normally, then change that user's `role` to `admin` in MongoDB and log in again.
+### Frontend Checks
 
-## API
-| Method | Route | Access |
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## Continuous Integration
+
+GitHub Actions is configured to install dependencies,
+run backend regression tests with MongoDB, check ESLint,
+and build the frontend on pushes and pull requests.
+
+## REST API
+
+| Method | Endpoint | Access |
 |---|---|---|
-| POST | `/api/auth/register`, `/api/auth/login` | Public |
-| GET | `/api/books`, `/api/books/:id` | Public |
-| POST | `/api/books` | Admin |
-| POST | `/api/books/:bookId/borrow` | Logged in |
-| POST | `/api/borrow/return/:bookId` | Logged in |
-| GET | `/api/borrow/my-books`, `/api/borrow/waitlist` | Logged in |
-| POST, DELETE | `/api/books/:bookId/waitlist` | Logged in |
-| GET | `/api/admin/stats`, `/api/admin/users` | Admin |
+| GET | /api/health | Public |
+| POST | /api/auth/register | Public |
+| POST | /api/auth/login | Public |
+| GET | /api/books | Public |
+| GET | /api/books/:id | Public |
+| POST | /api/books | Admin |
+| PATCH | /api/books/:id | Admin |
+| DELETE | /api/books/:id | Admin |
+| POST | /api/books/:bookId/borrow | Reader |
+| POST | /api/books/:bookId/waitlist | Reader |
+| DELETE | /api/books/:bookId/waitlist | Reader |
+| POST | /api/borrow/return/:bookId | Reader |
+| GET | /api/borrow/my-books | Reader |
+| GET | /api/borrow/waitlist | Reader |
+| GET | /api/admin/stats | Admin |
+| GET | /api/admin/users | Admin |
 
-## Future Improvements
-- Editing and deleting books from the admin panel
-- Due-date reminders and fines
+## Limitations and Future Improvements
+
+- Database transactions for multi-server deployments
+- Server-side catalog pagination
+- Email reminders for upcoming due dates
+- Fine management
+- Authentication rate limiting and further security hardening
+- Expanded frontend and accessibility testing
