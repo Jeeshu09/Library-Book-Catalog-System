@@ -9,7 +9,7 @@ import {
 import Footer from '../components/common/Footer';
 import ServerStatusBanner from '../components/common/ServerStatusBanner';
 import TopLoadingBar from '../components/common/TopLoadingBar';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import Admin from '../pages/Admin';
 import BookDetails from '../pages/BookDetails';
 import Books from '../pages/Books';

@@ -11,6 +11,10 @@ import api from '../services/api';
 
 export default function BookDetails() {
   const { id } = useParams();
+  return <BookDetailsContent key={id} id={id} />;
+}
+
+function BookDetailsContent({ id }) {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [borrowing, setBorrowing] = useState(false);
@@ -29,7 +33,25 @@ export default function BookDetails() {
   };
 
   useEffect(() => {
-    fetchBook();
+    const controller = new AbortController();
+
+    api.get(`/books/${id}`, {
+      signal: controller.signal
+    }).then(res => {
+      if (!controller.signal.aborted) setBook(res.data);
+    }).catch(err => {
+      if (!controller.signal.aborted) {
+        setToast({
+          type: "error",
+          message: err?.response?.data?.message ||
+            "Failed to load book details"
+        });
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+
+    return () => controller.abort();
   }, [id]);
 
   const handleBorrow = async () => {

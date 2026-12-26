@@ -5,7 +5,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 
 export default function Login() {
   const { login } = useAuth();
@@ -24,7 +24,7 @@ export default function Login() {
       setLoading(true);
       await login(email, password);
       navigate("/books");
-    } catch (err) {
+    } catch {
       setError("Invalid email or password");
     } finally {
       setLoading(false);

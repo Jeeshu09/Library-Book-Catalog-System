@@ -9,7 +9,7 @@ import api from '../services/api';
 
 export default function Books() {
   const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [borrowingId, setBorrowingId] = useState("");
   const [error, setError] = useState("");
 
@@ -43,8 +43,26 @@ export default function Books() {
   };
 
   useEffect(() => {
-    fetchBooks();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const controller = new AbortController();
+
+    api.get("/books", { signal: controller.signal })
+      .then(res => {
+        if (controller.signal.aborted) return;
+        setBooks(Array.isArray(res.data)
+          ? res.data
+          : res.data.books || []);
+      })
+      .catch(err => {
+        if (!controller.signal.aborted) {
+          setError(err?.response?.data?.message ||
+            "Failed to load books");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, []);
 
   const handleBorrow = async (bookId) => {
@@ -127,6 +145,7 @@ export default function Books() {
 
         <button
           type="submit"
+          disabled={loading}
           className="bg-indigo-600 text-white rounded-lg px-3 py-2 hover:bg-indigo-700"
         >
           Apply

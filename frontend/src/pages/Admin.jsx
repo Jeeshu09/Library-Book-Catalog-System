@@ -17,10 +17,6 @@ export default function Admin() {
   totalCopies: 1
 });
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
   const fetchData = async () => {
     try {
       const statsRes = await api.get("/admin/stats");
@@ -32,6 +28,24 @@ export default function Admin() {
       console.error(err);
     }
   };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+
+    Promise.all([
+      api.get("/admin/stats", options),
+      api.get("/admin/users", options)
+    ]).then(([statsRes, usersRes]) => {
+      if (controller.signal.aborted) return;
+      setStats(statsRes.data);
+      setUsers(usersRes.data);
+    }).catch(err => {
+      if (!controller.signal.aborted) console.error(err);
+    });
+
+    return () => controller.abort();
+  }, []);
 
   // ✅ ADD BOOK FUNCTION
   const handleAddBook = async (e) => {
@@ -50,7 +64,7 @@ export default function Admin() {
       });
 
       fetchData(); // refresh stats
-    } catch (err) {
+    } catch {
       alert("Failed to add book ❌");
     }
   };

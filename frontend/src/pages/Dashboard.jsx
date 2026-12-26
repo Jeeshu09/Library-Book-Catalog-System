@@ -31,7 +31,26 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    fetchMyBooks();
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+
+    Promise.all([
+      api.get("/borrow/my-books", options),
+      api.get("/borrow/waitlist", options)
+    ]).then(([res, queue]) => {
+      if (controller.signal.aborted) return;
+      setRecords(res.data.records || []);
+      setWaitlist(queue.data.waitlist || []);
+    }).catch(err => {
+      if (!controller.signal.aborted) {
+        setError(getErrorMessage(err,
+          "Failed to fetch borrowed books"));
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+
+    return () => controller.abort();
   }, []);
 
   const handleLeave = async (bookId) => {
