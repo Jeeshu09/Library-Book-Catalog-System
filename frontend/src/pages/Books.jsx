@@ -1,62 +1,27 @@
-import React, {
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-
-import BookCard from '../components/books/BookCard';
-import api from '../services/api';
+import { useEffect, useMemo, useState } from "react";
+import BookCard from "../components/books/BookCard";
+import api from "../services/api";
+import { getErrorMessage } from "../utils/errorHandler";
 
 export default function Books() {
   const [books, setBooks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [borrowingId, setBorrowingId] = useState("");
-  const [error, setError] = useState("");
-
-  // Restored search/filter state
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-
-  const fetchBooks = async () => {
-    try {
-      setLoading(true);
-      setError("");
-      console.log("[Books] Fetching books...");
-
-      const params = {};
-      if (search.trim()) params.search = search.trim();
-      if (category) params.category = category;
-
-      console.log("[Books] Query params:", params);
-
-      const res = await api.get("/books", { params });
-      const list = Array.isArray(res.data) ? res.data : res.data.books || [];
-      setBooks(list);
-
-      console.log("[Books] Books loaded:", list.length);
-    } catch (err) {
-      console.error("[Books] fetchBooks error:", err?.response?.data || err.message);
-      setError(err?.response?.data?.message || "Failed to load books");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
 
     api.get("/books", { signal: controller.signal })
       .then(res => {
-        if (controller.signal.aborted) return;
-        setBooks(Array.isArray(res.data)
-          ? res.data
-          : res.data.books || []);
+        if (!controller.signal.aborted) setBooks(res.data);
       })
       .catch(err => {
-        if (!controller.signal.aborted) {
-          setError(err?.response?.data?.message ||
-            "Failed to load books");
-        }
+        if (!controller.signal.aborted) setError(getErrorMessage(err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -65,115 +30,138 @@ export default function Books() {
     return () => controller.abort();
   }, []);
 
-  const handleBorrow = async (bookId) => {
-    console.log("[Books] handleBorrow triggered with bookId:", bookId);
-
-    if (!bookId) {
-      setError("Invalid book id");
-      return;
-    }
-
-    try {
-      setBorrowingId(bookId);
-      setError("");
-
-      // Consistent endpoint with backend fix
-      const endpoint = `/books/${bookId}/borrow`;
-      console.log("[Books] Calling endpoint:", endpoint);
-
-      const res = await api.post(endpoint);
-      console.log("[Books] Borrow success:", res.data);
-
-      await fetchBooks(); // refresh list to show updated availability
-    } catch (err) {
-      console.error("[Books] Borrow error:", err?.response?.data || err.message);
-      setError(err?.response?.data?.message || "Failed to borrow book");
-    } finally {
-      setBorrowingId("");
-    }
-  };
-
-  const handleWaitlist = async (bookId) => {
-    try {
-      setError("");
-      const res = await api.post(`/books/${bookId}/waitlist`);
-      alert(res.data.message);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to join the waitlist");
-    }
-  };
-
   const categories = useMemo(
-    () => [...new Set(books.map((b) => b.category).filter(Boolean))],
+    () => [...new Set(books.map(b => b.category))].filter(Boolean).sort(),
     [books]
   );
 
-  const handleFilterSubmit = (e) => {
-    e.preventDefault();
-    fetchBooks();
+  const filtered = books.filter(book => {
+    const query = search.trim().toLowerCase();
+    return [book.title, book.author, book.category]
+      .some(value => String(value || "").toLowerCase().includes(query))
+      && (!category || book.category === category)
+      && (!availableOnly || book.availableCopies > 0);
+  });
+
+  const clearFilters = () => {
+    setSearch("");
+    setCategory("");
+    setAvailableOnly(false);
+  };
+
+  const performAction = async (id, action) => {
+    setBusyId(id);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await api.post(`/books/${id}/${action}`);
+      setMessage(result.data.message);
+
+      try {
+        const res = await api.get("/books");
+        setBooks(res.data);
+      } catch (err) {
+        setError("Catalog refresh failed. " + getErrorMessage(err));
+      }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setBusyId("");
+    }
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6">
-      <h2 className="text-2xl font-bold mb-4">Books</h2>
+    <div className="space-y-6 text-slate-900">
+      <section className="bg-indigo-950 rounded-2xl p-6 md:p-10 text-white">
+        <h1 className="text-3xl md:text-4xl font-bold">
+          Explore the library
+        </h1>
+        <p className="text-indigo-200 mt-3 max-w-lg">
+          Discover books, borrow available copies, or join a waitlist.
+        </p>
+      </section>
 
-      {/* Restored Search/Filter UI */}
-      <form
-        onSubmit={handleFilterSubmit}
-        className="bg-white border rounded-xl p-4 mb-6 grid md:grid-cols-3 gap-3"
-      >
-        <input
-          type="text"
-          placeholder="Search by title / author / category"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="border rounded-lg px-3 py-2"
-        />
+      <section className="bg-white rounded-xl border p-5">
+        <div className="grid gap-4 md:grid-cols-3">
+          <label className="text-sm font-medium md:col-span-2">
+            Search books
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Title, author or category"
+              className="block mt-2 w-full border rounded-lg px-4 py-3"
+            />
+          </label>
 
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="border rounded-lg px-3 py-2"
-        >
-          <option value="">All Categories</option>
-          {categories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+          <label className="text-sm font-medium">
+            Category
+            <select
+              value={category}
+              onChange={e => setCategory(e.target.value)}
+              className="block mt-2 w-full border rounded-lg px-4 py-3 bg-white"
+            >
+              <option value="">All Categories</option>
+              {categories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+          </label>
+        </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="bg-indigo-600 text-white rounded-lg px-3 py-2 hover:bg-indigo-700"
-        >
-          Apply
-        </button>
-      </form>
+        <div className="flex flex-wrap items-center justify-between mt-5 gap-3">
+          <label className="flex gap-2 items-center text-sm">
+            <input type="checkbox" checked={availableOnly}
+              onChange={e => setAvailableOnly(e.target.checked)} />
+            Available books only
+          </label>
+
+          <button onClick={clearFilters} className="text-sm font-medium text-indigo-600">
+            Clear filters
+          </button>
+        </div>
+      </section>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-700 text-sm">
+        <p role="alert" className="bg-red-100 text-red-800 rounded-lg p-4">
           {error}
-        </div>
+        </p>
+      )}
+
+      {message && (
+        <p role="status" className="bg-green-100 text-green-800 rounded-lg p-4">
+          {message}
+        </p>
       )}
 
       {loading ? (
-        <p>Loading books...</p>
-      ) : books.length === 0 ? (
-        <p className="text-slate-500">No books found.</p>
+        <p role="status">Loading catalog...</p>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {books.map((book) => (
-            <BookCard
-              key={book._id}
-              book={book}
-              onBorrow={handleBorrow}
-              onWaitlist={handleWaitlist}
-              isBorrowing={borrowingId === book._id}
-            />
-          ))}
-        </div>
+        <>
+          <p className="text-sm text-slate-600">
+            Showing {filtered.length} of {books.length} titles
+          </p>
+
+          {filtered.length === 0 ? (
+            <div className="bg-white rounded-xl border p-10 text-center">
+              <h2 className="font-semibold text-xl">No books found</h2>
+              <button onClick={clearFilters}
+                className="text-indigo-600 mt-3">Clear filters</button>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filtered.map(book => (
+                <BookCard key={book._id} book={book}
+                  disabled={Boolean(busyId)}
+                  isBorrowing={busyId === book._id}
+                  onBorrow={id => performAction(id, "borrow")}
+                  onWaitlist={id => performAction(id, "waitlist")}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

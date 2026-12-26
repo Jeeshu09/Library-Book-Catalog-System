@@ -96,7 +96,7 @@ function BookDetailsContent({ id }) {
         disabled={borrowing}
         className="mt-6 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg disabled:opacity-60"
       >
-        {borrowing ? "Borrowing..." : "Borrow"}
+        {borrowing ? "Please wait..." : book.availabilityStatus === "available" ? "Borrow Book" : "Join Waitlist"}
       </button>
     </div>
   );
