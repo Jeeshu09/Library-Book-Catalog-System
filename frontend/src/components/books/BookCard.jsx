@@ -1,8 +1,8 @@
 import React from 'react';
 
-export default function BookCard({ book, onBorrow, isBorrowing = false }) {
+export default function BookCard({ book, onBorrow, onWaitlist, isBorrowing = false }) {
   const isUnavailable = book?.availabilityStatus !== "available";
-  const isDisabled = isBorrowing || isUnavailable;
+  const isDisabled = isBorrowing;
 
   const handleBorrowClick = (e) => {
     e.stopPropagation();
@@ -12,7 +12,7 @@ export default function BookCard({ book, onBorrow, isBorrowing = false }) {
     if (isDisabled) return;
 
     if (typeof onBorrow === "function") {
-      onBorrow(book._id);
+      (isUnavailable ? onWaitlist : onBorrow)(book._id);
     } else {
       console.error("[BookCard] onBorrow is not a function");
     }
@@ -38,7 +38,7 @@ export default function BookCard({ book, onBorrow, isBorrowing = false }) {
         disabled={isDisabled}
         className="w-full mt-4 bg-indigo-600 text-white py-2 rounded-lg hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        {isBorrowing ? "Borrowing..." : isUnavailable ? "Unavailable" : "Borrow"}
+        {isBorrowing ? "Borrowing..." : isUnavailable ? "Join waitlist" : "Borrow"}
       </button>
     </div>
   );

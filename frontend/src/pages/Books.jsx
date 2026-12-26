@@ -75,6 +75,16 @@ export default function Books() {
     }
   };
 
+  const handleWaitlist = async (bookId) => {
+    try {
+      setError("");
+      const res = await api.post(`/books/${bookId}/waitlist`);
+      alert(res.data.message);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to join the waitlist");
+    }
+  };
+
   const categories = useMemo(
     () => [...new Set(books.map((b) => b.category).filter(Boolean))],
     [books]
@@ -140,6 +150,7 @@ export default function Books() {
               key={book._id}
               book={book}
               onBorrow={handleBorrow}
+              onWaitlist={handleWaitlist}
               isBorrowing={borrowingId === book._id}
             />
           ))}

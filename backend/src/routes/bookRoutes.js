@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { getAllBooks, getBookById, createBook } = require("../controllers/bookController");
-const { borrowBook } = require("../controllers/borrowController");
+const { borrowBook, joinWaitlist, leaveWaitlist } = require("../controllers/borrowController");
 const { authMiddleware, adminOnly } = require("../middlewares/authMiddleware");
 
 // startup safety checks
@@ -15,5 +15,7 @@ router.get("/", getAllBooks);
 router.post("/", authMiddleware, adminOnly, createBook);
 router.get("/:id", getBookById);
 router.post("/:bookId/borrow", authMiddleware, borrowBook);
+router.post("/:bookId/waitlist", authMiddleware, joinWaitlist);
+router.delete("/:bookId/waitlist", authMiddleware, leaveWaitlist);
 
 module.exports = router;

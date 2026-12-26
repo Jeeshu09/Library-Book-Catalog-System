@@ -35,8 +35,9 @@ export default function BookDetails() {
   const handleBorrow = async () => {
     try {
       setBorrowing(true);
-      await api.post(`/books/${id}/borrow`);
-      setToast({ type: "success", message: "Book borrowed successfully" });
+      const action = book.availabilityStatus === "available" ? "borrow" : "waitlist";
+      const res = await api.post(`/books/${id}/${action}`);
+      setToast({ type: "success", message: res.data.message });
       await fetchBook();
     } catch (err) {
       setToast({ type: "error", message: err?.response?.data?.message || "Borrow failed" });
@@ -70,7 +71,7 @@ export default function BookDetails() {
 
       <button
         onClick={handleBorrow}
-        disabled={book.availabilityStatus !== "available" || borrowing}
+        disabled={borrowing}
         className="mt-6 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg disabled:opacity-60"
       >
         {borrowing ? "Borrowing..." : "Borrow"}

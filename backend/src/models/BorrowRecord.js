@@ -55,8 +55,8 @@ const borrowRecordSchema = new mongoose.Schema(
 
 // Prevent duplicate active borrow entries for same user + book
 borrowRecordSchema.index(
-  { userId: 1, bookId: 1, status: 1 },
-  { partialFilterExpression: { status: "borrowed" } }
+  { userId: 1, bookId: 1 },
+  { unique: true, partialFilterExpression: { status: "borrowed" } }
 );
 
 // Common query patterns

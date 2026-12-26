@@ -10,6 +10,7 @@ import { getErrorMessage } from '../utils/errorHandler';
 
 export default function Dashboard() {
   const [records, setRecords] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
   const [loading, setLoading] = useState(true);
   const [returningId, setReturningId] = useState("");
   const [error, setError] = useState("");
@@ -20,6 +21,8 @@ export default function Dashboard() {
       setError("");
       const res = await api.get("/borrow/my-books");
       setRecords(res.data.records || []);
+      const queue = await api.get("/borrow/waitlist");
+      setWaitlist(queue.data.waitlist);
     } catch (e) {
       setError(getErrorMessage(e, "Failed to fetch borrowed books"));
     } finally {
@@ -30,6 +33,15 @@ export default function Dashboard() {
   useEffect(() => {
     fetchMyBooks();
   }, []);
+
+  const handleLeave = async (bookId) => {
+    try {
+      await api.delete(`/books/${bookId}/waitlist`);
+      await fetchMyBooks();
+    } catch (e) {
+      setError(getErrorMessage(e, "Could not leave the waitlist"));
+    }
+  };
 
   // ✅ RETURN FUNCTION (WITH LOADING + ALERT)
   const handleReturn = async (bookId) => {
@@ -103,6 +115,19 @@ export default function Dashboard() {
               </div>
             );
           })}
+        </div>
+      )}
+      {waitlist.length > 0 && (
+        <div className="mt-8">
+          <h3 className="text-xl font-semibold mb-3">My Waitlist</h3>
+          {waitlist.map((item) => (
+            <div key={item.bookId} className="bg-white border rounded-xl p-4 mb-2 flex justify-between">
+              <span>{item.title}: position {item.position}</span>
+              <button className="text-red-600" onClick={() => handleLeave(item.bookId)}>
+                Leave
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </section>
