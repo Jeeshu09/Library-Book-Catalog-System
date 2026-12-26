@@ -58,7 +58,7 @@ const login = async (req, res) => {
 
     
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: String(email || "").toLowerCase().trim() });
 
     
 
@@ -66,7 +66,7 @@ const login = async (req, res) => {
       return res.status(400).json({ message: "Invalid credentials" });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(String(password || ""), user.password);
 
 
     if (!isMatch) {
@@ -81,7 +81,7 @@ const login = async (req, res) => {
 
     return res.status(200).json({
       token,
-      user
+      user: { _id: user._id, name: user.name, email: user.email, role: user.role }
     });
 
   } catch (error) {

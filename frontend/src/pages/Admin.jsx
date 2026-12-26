@@ -45,7 +45,8 @@ export default function Admin() {
         title: "",
         author: "",
         category: "",
-        description: ""
+        description: "",
+        totalCopies: 1
       });
 
       fetchData(); // refresh stats
@@ -62,11 +63,8 @@ export default function Admin() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <Card title="Users" value={stats.totalUsers} />
         <Card title="Books" value={stats.totalBooks} />
-        <Card title="Borrowed" value={stats.borrowedBooks} />
-        <Card
-  title="Returned"
-  value={(stats.totalBooks || 0) - (stats.borrowedBooks || 0)}
-/>
+        <Card title="Borrowed" value={stats.activeBorrows} />
+        <Card title="Available Titles" value={stats.availableBooks} />
       </div>
 
       {/* 🔹 ADD BOOK FORM */}

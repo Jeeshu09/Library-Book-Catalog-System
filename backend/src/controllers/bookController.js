@@ -9,10 +9,12 @@ const getAllBooks = async (req, res) => {
 
     // 🔍 Search filter
     if (search) {
+      // treat the search text as plain text, not as a pattern
+      const text = String(search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       query.$or = [
-        { title: { $regex: search, $options: "i" } },
-        { author: { $regex: search, $options: "i" } },
-        { category: { $regex: search, $options: "i" } }
+        { title: { $regex: text, $options: "i" } },
+        { author: { $regex: text, $options: "i" } },
+        { category: { $regex: text, $options: "i" } }
       ];
     }
 

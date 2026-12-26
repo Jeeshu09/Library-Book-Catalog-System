@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
 
-const { getAllBooks, getBookById } = require("../controllers/bookController");
+const { getAllBooks, getBookById, createBook } = require("../controllers/bookController");
 const { borrowBook } = require("../controllers/borrowController");
-const { authMiddleware } = require("../middlewares/authMiddleware");
+const { authMiddleware, adminOnly } = require("../middlewares/authMiddleware");
 
 // startup safety checks
 if (typeof getAllBooks !== "function") throw new TypeError("getAllBooks must be a function");
@@ -12,6 +12,7 @@ if (typeof borrowBook !== "function") throw new TypeError("borrowBook must be a 
 if (typeof authMiddleware !== "function") throw new TypeError("authMiddleware must be a function");
 
 router.get("/", getAllBooks);
+router.post("/", authMiddleware, adminOnly, createBook);
 router.get("/:id", getBookById);
 router.post("/:bookId/borrow", authMiddleware, borrowBook);
 
