@@ -1,4 +1,4 @@
-module.exports = {
+export default {
   darkMode: "class",   // ✅ MUST BE THIS
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {

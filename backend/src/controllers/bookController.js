@@ -1,3 +1,6 @@
+const BorrowRecord = require("../models/BorrowRecord");
+const Waitlist = require("../models/Waitlist");
+const withBookLock = require("../utils/bookLock");
 const Book = require("../models/Book");
 
 // 🔹 GET ALL BOOKS (NO LIMIT - FIXED)
@@ -83,41 +86,78 @@ const createBook = async (req, res) => {
 
 // 🔹 UPDATE BOOK (ADMIN)
 const updateBook = async (req, res) => {
+  const id = req.params.id.toLowerCase();
+
+  if (!/^[a-f0-9]{24}$/.test(id)) {
+    return res.status(400).json({ message: "Invalid book id" });
+  }
+
+  const allowed = ["title", "author", "category", "description"];
+  const body = req.body || {};
+  const fields = Object.keys(body);
+
+  if (!fields.length || fields.some(key =>
+    !allowed.includes(key) ||
+    typeof body[key] !== "string" ||
+    (key !== "description" && !body[key].trim())
+  )) {
+    return res.status(400).json({ message: "Invalid book details" });
+  }
+
   try {
-    const { id } = req.params;
+    return await withBookLock(id, async () => {
+      const book = await Book.findById(id);
 
-    const updatedBook = await Book.findByIdAndUpdate(id, req.body, {
-      new: true,
-      runValidators: true
-    });
+      if (!book) {
+        return res.status(404).json({ message: "Book not found" });
+      }
 
-    if (!updatedBook) {
-      return res.status(404).json({ message: "Book not found" });
-    }
+      for (const key of fields) {
+        book[key] = body[key].trim();
+      }
 
-    return res.status(200).json({
-      message: "Book updated successfully",
-      book: updatedBook
+      await book.save();
+
+      return res.json({
+        message: "Book updated successfully",
+        book
+      });
     });
   } catch (error) {
-    return res.status(400).json({ message: "Invalid data or book id" });
+    return res.status(500).json({ message: "Unable to update book" });
   }
 };
 
-// 🔹 DELETE BOOK (ADMIN)
 const deleteBook = async (req, res) => {
-  try {
-    const { id } = req.params;
+  const id = req.params.id.toLowerCase();
 
-    const deletedBook = await Book.findByIdAndDelete(id);
-
-    if (!deletedBook) {
-      return res.status(404).json({ message: "Book not found" });
-    }
-
-    return res.status(200).json({ message: "Book deleted successfully" });
-  } catch (error) {
+  if (!/^[a-f0-9]{24}$/.test(id)) {
     return res.status(400).json({ message: "Invalid book id" });
+  }
+
+  try {
+    return await withBookLock(id, async () => {
+      const book = await Book.findById(id);
+
+      if (!book) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+
+      const history = await BorrowRecord.exists({ bookId: id });
+      const waiting = await Waitlist.exists({ bookId: id });
+
+      if (history || waiting) {
+        return res.status(409).json({
+          message: "Cannot delete a book with loan history or waitlist"
+        });
+      }
+
+      await book.deleteOne();
+
+      return res.json({ message: "Book deleted successfully" });
+    });
+  } catch (error) {
+    return res.status(500).json({ message: "Unable to delete book" });
   }
 };
 

@@ -3,7 +3,7 @@
 const queues = new Map();
 
 const withBookLock = (bookId, task) => {
-  const key = String(bookId);
+  const key = String(bookId).toLowerCase();
   const result = (queues.get(key) || Promise.resolve()).then(task);
   const tail = result.catch(() => {}).then(() => {
     if (queues.get(key) === tail) queues.delete(key);

@@ -1,5 +1,5 @@
 import {
-  Link,
+  NavLink,
   Navigate,
   Route,
   Routes,
@@ -9,7 +9,7 @@ import {
 import Footer from '../components/common/Footer';
 import ServerStatusBanner from '../components/common/ServerStatusBanner';
 import TopLoadingBar from '../components/common/TopLoadingBar';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import Admin from '../pages/Admin';
 import BookDetails from '../pages/BookDetails';
 import Books from '../pages/Books';
@@ -28,32 +28,47 @@ function Navbar() {
   const { isAuthenticated, user, logout } = useAuth();
   const navigate = useNavigate();
 
+  const linkStyle = ({ isActive }) =>
+    "px-3 py-2 rounded-lg font-medium transition " +
+    (isActive
+      ? "bg-indigo-100 text-indigo-800"
+      : "text-slate-600 hover:bg-slate-100");
+
   return (
-    <header className="bg-white border-b shadow-sm sticky top-0 z-40">
-      <nav className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-        <h1 className="font-bold text-indigo-600">Library Catalog</h1>
-        <div className="flex items-center gap-4 text-sm">
+    <header className="bg-white border-b sticky top-0 z-40">
+      <nav aria-label="Main navigation"
+        className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+
+        <NavLink to={isAuthenticated ? "/books" : "/login"}
+          className="flex items-center gap-2 font-bold text-indigo-950">
+          <span className="bg-indigo-600 text-white rounded-lg px-3 py-2"
+            aria-hidden="true">LC</span>
+          Library Catalog
+        </NavLink>
+
+        <div className="flex flex-wrap items-center gap-1 text-sm">
           {isAuthenticated ? (
             <>
-              <Link className="hover:text-indigo-600 transition" to="/books">Books</Link>
-              <Link className="hover:text-indigo-600 transition" to="/dashboard">Dashboard</Link>
+              <NavLink className={linkStyle} to="/books">Books</NavLink>
+              <NavLink className={linkStyle} to="/dashboard">My Library</NavLink>
+
               {user?.role === "admin" && (
-                <Link className="hover:text-indigo-600 transition" to="/admin">Admin Panel</Link>
+                <NavLink className={linkStyle} to="/admin">Admin</NavLink>
               )}
+
               <button
-                className="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100"
                 onClick={() => {
                   logout();
                   navigate("/login");
-                }}
-              >
+                }}>
                 Logout
               </button>
             </>
           ) : (
             <>
-              <Link className="hover:text-indigo-600 transition" to="/login">Login</Link>
-              <Link className="hover:text-indigo-600 transition" to="/register">Register</Link>
+              <NavLink className={linkStyle} to="/login">Sign in</NavLink>
+              <NavLink className={linkStyle} to="/register">Register</NavLink>
             </>
           )}
         </div>

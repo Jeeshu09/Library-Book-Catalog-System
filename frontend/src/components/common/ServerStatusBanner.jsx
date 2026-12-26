@@ -22,7 +22,17 @@ export default function ServerStatusBanner() {
   };
 
   useEffect(() => {
-    checkServer();
+    const controller = new AbortController();
+
+    api.get("/health", { signal: controller.signal })
+      .then(() => {
+        if (!controller.signal.aborted) setServerOk(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setServerOk(false);
+      });
+
+    return () => controller.abort();
   }, []);
 
   if (serverOk) return null;
