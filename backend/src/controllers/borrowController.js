@@ -14,6 +14,10 @@ const borrowBook = async (req, res) => {
       return res.status(400).json({ message: "Invalid bookId" });
     }
 
+    if (await BorrowRecord.exists({ userId: req.user._id, bookId, status: "borrowed" })) {
+      return res.status(400).json({ message: "You have already borrowed this book" });
+    }
+
     // atomic decrement to avoid race conditions
     const updatedBook = await Book.findOneAndUpdate(
       { _id: bookId, availableCopies: { $gt: 0 } },

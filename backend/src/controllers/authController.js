@@ -32,7 +32,7 @@ const register = async (req, res) => {
       name: name.trim(),
       email: email.toLowerCase().trim(),
       password: hashedPassword,
-      role: role && ["user", "admin"].includes(role) ? role : "user"
+      role: "user"
     });
 
     const token = generateToken(newUser._id);

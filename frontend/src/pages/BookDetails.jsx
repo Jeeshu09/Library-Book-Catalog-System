@@ -35,7 +35,7 @@ export default function BookDetails() {
   const handleBorrow = async () => {
     try {
       setBorrowing(true);
-      await api.post(`/borrow/${id}`);
+      await api.post(`/books/${id}/borrow`);
       setToast({ type: "success", message: "Book borrowed successfully" });
       await fetchBook();
     } catch (err) {
